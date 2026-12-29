@@ -588,9 +588,48 @@ html.cursor-hidden * {
   transform: translate3d(0, 0, 0) rotate(0.55deg);
 }
 
+/* Confession note: covers only filler papers (city map, fingerprints, coffee ring, ruler) */
+.confession-note {
+  position: absolute;
+  left: 236px;
+  top: 2660px;
+  width: 2060px;
+  padding: 118px 90px 96px;
+  text-align: center;
+  background-color: #f6edda;
+  background-image:
+    var(--paper-grain),
+    linear-gradient(180deg, rgba(255, 250, 238, 0.7) 0%, rgba(224, 206, 170, 0.36) 100%);
+  border: 1px solid rgba(90, 72, 50, 0.48);
+  box-shadow: 0 34px 64px rgba(5, 3, 1, 0.76), 0 8px 18px rgba(5, 3, 1, 0.5);
+  z-index: 26;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, -260px, 0) rotate(4deg) scale(1.16);
+  transition: opacity 180ms ease, transform 560ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.world.is-confessed .confession-note {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(-1.6deg) scale(1);
+}
+
+.confession-pin { left: 50%; top: 40px; }
+
+.confession-text {
+  margin: 0;
+  font-family: var(--font-type);
+  font-size: 186px;
+  line-height: 1.16;
+  color: var(--ink-black);
+}
+
+.confession-accent { color: var(--crimson-ink); }
+
 /* Instant snap on hash reload (#8) or interrupted move — zero double-title ghosting */
 .world.is-ending-instant .title-strip--opening,
 .world.is-ending-instant .title-strip--ending,
+.world.is-ending-instant .confession-note,
 .world.is-ending-instant .strings-glow {
   transition-duration: 0ms !important;
   transition-delay: 0ms !important;
@@ -2286,6 +2325,7 @@ html.cursor-hidden * {
   .scene *,
   .title-strip--opening,
   .title-strip--ending,
+  .confession-note,
   .strings-glow {
     transition-duration: 180ms !important;
     transition-delay: 0ms !important;
@@ -2475,6 +2515,12 @@ html.cursor-hidden * {
         <span class="tape tape--corner title-tape--r"></span>
         <p class="ending-line">The real danger is not that machines start to think.</p>
         <p class="ending-line ending-line--accent">It is that we stop.</p>
+      </div>
+
+      <!-- CONFESSION NOTE (Scene 8, step 1): drops over the filler papers, bottom left -->
+      <div id="confession-note" class="confession-note" aria-hidden="true">
+        <span class="pin pin--red confession-pin"></span>
+        <p class="confession-text">This board was made <span class="confession-accent">with AI.</span></p>
       </div>
 
       <!-- ================================================================ -->
@@ -3358,6 +3404,8 @@ html.cursor-hidden * {
   var DUR_IN = 1200;
   var DUR_FADE = 220;
   var OPEN_GUARD_MS = 500;
+  var END_SCENE = 8;
+  var END_STEP_LAST = 2;
   var OPEN_REVEAL_DELAY_MS = 450;
 
   var SCENES = [
@@ -3428,8 +3476,8 @@ html.cursor-hidden * {
     {
       id: 8,
       title: "Conclusion",
-      targetTime: "7:10–7:30",
-      targetEndSec: 450,
+      targetTime: "7:10–7:50",
+      targetEndSec: 470,
       frame: WHOLE_FRAME,
       hasQuestion: false
     },
@@ -3485,6 +3533,7 @@ html.cursor-hidden * {
     scene: 0,
     opened: false,
     openedAtMs: 0,
+    endStep: 0, // Scene 8 only: 0 board, 1 confession note, 2 final sentence
     openRevealTimer: 0,
     overview: false,
     hasMoved: false,
@@ -3685,12 +3734,24 @@ html.cursor-hidden * {
   }
 
   function setEndingState(isEnding, instant) {
+    var confessed = !!isEnding && state.endStep >= 1;
+    var concluded = !!isEnding && state.endStep >= END_STEP_LAST;
     worldEl.classList.toggle("is-ending-instant", !!instant);
-    worldEl.classList.toggle("is-ending", !!isEnding);
+    worldEl.classList.toggle("is-confessed", confessed);
+    worldEl.classList.toggle("is-ending", concluded);
+    var noteEl = document.getElementById("confession-note");
+    if (noteEl) noteEl.setAttribute("aria-hidden", confessed ? "false" : "true");
     var endingStrip = document.getElementById("title-ending");
-    if (endingStrip) {
-      endingStrip.setAttribute("aria-hidden", isEnding ? "false" : "true");
-    }
+    if (endingStrip) endingStrip.setAttribute("aria-hidden", concluded ? "false" : "true");
+  }
+
+  function setEndStep(stepIdx) {
+    state.endStep = Math.max(0, Math.min(END_STEP_LAST, stepIdx));
+    state.openedAtMs = performance.now();
+    hideKeyHint(false);
+    setEndingState(true, false);
+    updateHash(state.scene, state.opened);
+    updatePresenterWindow();
   }
 
   // Synchronize open/closed & revealed states across all scenes.
@@ -3797,7 +3858,7 @@ html.cursor-hidden * {
   }
 
   function updateHash(sceneIdx, isOpened) {
-    var targetHash = "#" + sceneIdx + (hasQuestion(sceneIdx) && isOpened ? "o" : "");
+    var targetHash = "#" + sceneIdx + (hasQuestion(sceneIdx) && isOpened ? "o" : "") + (sceneIdx === END_SCENE && state.endStep > 0 ? "-" + state.endStep : "");
     if (window.location.hash === targetHash) return;
     try {
       window.history.replaceState(null, "", targetHash);
@@ -3808,17 +3869,18 @@ html.cursor-hidden * {
 
   function parseHash() {
     var raw = (window.location.hash || "").replace(/^#/, "").trim();
-    var match = /^(\d+)(o)?$/i.exec(raw);
+    var match = /^(\d+)(?:(o)|-([12]))?$/i.exec(raw);
     if (match) {
       var idx = parseInt(match[1], 10);
       if (idx >= 0 && idx < SCENES.length) {
         return {
           scene: idx,
-          opened: !!match[2] && hasQuestion(idx)
+          opened: !!match[2] && hasQuestion(idx),
+          endStep: idx === END_SCENE && match[3] ? parseInt(match[3], 10) : 0
         };
       }
     }
-    return { scene: 0, opened: false };
+    return { scene: 0, opened: false, endStep: 0 };
   }
 
   // Cleanly finish any in-flight camera move immediately with ZERO half-drawn state
@@ -3975,6 +4037,7 @@ html.cursor-hidden * {
     state.scene = clampedTarget;
     state.overview = toOverview;
     state.opened = landOpened;
+    state.endStep = clampedTarget === END_SCENE ? options.endStep || 0 : 0;
     updateHash(state.scene, state.opened);
     updatePresenterWindow();
 
@@ -4056,10 +4119,14 @@ html.cursor-hidden * {
       finishCurrentMoveImmediately();
       return;
     }
-    if (hasQuestion(state.scene) && state.opened && state.openedAtMs > 0) {
+    if (((hasQuestion(state.scene) && state.opened) || state.scene === END_SCENE) && state.openedAtMs > 0) {
       if (performance.now() - state.openedAtMs < OPEN_GUARD_MS) {
         return;
       }
+    }
+    if (state.scene === END_SCENE && !state.overview && state.endStep < END_STEP_LAST) {
+      setEndStep(state.endStep + 1);
+      return;
     }
     if (hasQuestion(state.scene) && !state.opened) {
       if (state.overview) {
@@ -4083,9 +4150,18 @@ html.cursor-hidden * {
       closeCurrentScene();
       return;
     }
+    if (state.scene === END_SCENE && state.endStep > 0) {
+      setEndStep(state.endStep - 1);
+      state.openedAtMs = 0;
+      return;
+    }
     if (state.scene > 0) {
       var prevIdx = state.scene - 1;
-      startMove(prevIdx, { toOverview: false, landOpened: hasQuestion(prevIdx) });
+      startMove(prevIdx, {
+        toOverview: false,
+        landOpened: hasQuestion(prevIdx),
+        endStep: prevIdx === END_SCENE ? END_STEP_LAST : 0
+      });
     }
   }
 
@@ -4099,6 +4175,8 @@ html.cursor-hidden * {
     if (clamped === state.scene && !state.overview) {
       if (hasQuestion(clamped) && state.opened) {
         closeCurrentScene();
+      } else if (clamped === END_SCENE && state.endStep > 0) {
+        setEndStep(0);
       }
       return;
     }
@@ -4269,6 +4347,12 @@ html.cursor-hidden * {
         phaseEl.textContent = state.opened ? "After opening — Evidence" : "Before opening — Audience question";
         phaseEl.classList.toggle("is-after", !!state.opened);
       }
+    } else if (sc.id === END_SCENE) {
+      activeCues = (cueSpec.steps || [])[state.endStep] || [];
+      if (phaseEl) {
+        phaseEl.textContent = "Step " + (state.endStep + 1) + " of " + (END_STEP_LAST + 1);
+        phaseEl.classList.toggle("is-after", state.endStep > 0);
+      }
     } else {
       activeCues = cueSpec.cues || [];
       if (phaseEl) {
@@ -4289,6 +4373,8 @@ html.cursor-hidden * {
     if (next) {
       if (sc.hasQuestion && !state.opened) {
         next.textContent = "Open evidence sheet & GUILTY? stamp";
+      } else if (sc.id === END_SCENE && state.endStep < END_STEP_LAST) {
+        next.textContent = state.endStep === 0 ? "Drop the AI confession note" : "Show the final sentence";
       } else if (nextSc) {
         next.textContent = nextSc.id + ". " + nextSc.title + " (" + nextSc.targetTime + ")";
       } else {
@@ -4375,11 +4461,12 @@ html.cursor-hidden * {
   // INIT
   // =========================================================================
 
-  function jumpToHashInstant(sceneIdx, isOpened) {
+  function jumpToHashInstant(sceneIdx, isOpened, endStep) {
     clearOpenRevealTimer();
     if (state.anim) finishCurrentMoveImmediately();
     state.scene = Math.max(0, Math.min(SCENES.length - 1, sceneIdx));
     state.opened = hasQuestion(state.scene) && !!isOpened;
+    state.endStep = state.scene === END_SCENE ? endStep || 0 : 0;
     state.openedAtMs = 0;
     state.overview = false;
     applyCamera(frameToCam(SCENES[state.scene].frame));
@@ -4398,7 +4485,7 @@ html.cursor-hidden * {
     alignStringsToPins();
 
     var initial = parseHash();
-    jumpToHashInstant(initial.scene, initial.opened);
+    jumpToHashInstant(initial.scene, initial.opened, initial.endStep);
 
     // Re-align strings once web fonts finish shaping handwritten note boxes
     if (document.fonts && document.fonts.ready) {
@@ -4426,8 +4513,8 @@ html.cursor-hidden * {
 
     window.addEventListener("hashchange", function () {
       var parsed = parseHash();
-      if (parsed.scene !== state.scene || parsed.opened !== state.opened || state.overview) {
-        jumpToHashInstant(parsed.scene, parsed.opened);
+      if (parsed.scene !== state.scene || parsed.opened !== state.opened || parsed.endStep !== state.endStep || state.overview) {
+        jumpToHashInstant(parsed.scene, parsed.opened, parsed.endStep);
       }
     });
 
@@ -4447,6 +4534,7 @@ html.cursor-hidden * {
           scene: state.scene,
           sceneCount: SCENES.length,
           opened: state.opened,
+          endStep: state.endStep,
           overview: state.overview,
           isMoving: !!state.anim,
           hasCues: !!SPEAKER_CUES,
