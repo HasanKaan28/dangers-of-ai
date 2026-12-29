@@ -123,23 +123,20 @@ html.cursor-hidden * {
   width: 6400px;
   height: 3600px;
   transform-origin: 0 0;
-  will-change: auto;
-}
-
-.world.is-moving {
+  /* Always on: toggling it per move redraws the whole board and leaves dark gaps */
   will-change: transform;
 }
 
 /* Deep green-black night wall overscan for 4:3 and 16:10 projectors */
 .wall-bleed {
   position: absolute;
-  left: -2000px;
-  top: -2000px;
-  width: 10400px;
-  height: 7600px;
+  left: -700px;
+  top: -700px;
+  width: 7800px;
+  height: 5000px;
   background-color: var(--wall-deep);
   background-image:
-    radial-gradient(ellipse 4700px 3200px at 5200px 3500px, rgba(36, 65, 50, 0.62) 0%, rgba(16, 29, 23, 0.36) 54%, rgba(6, 11, 8, 0.94) 100%),
+    radial-gradient(ellipse 4700px 3200px at 3900px 2200px, rgba(36, 65, 50, 0.62) 0%, rgba(16, 29, 23, 0.36) 54%, rgba(6, 11, 8, 0.94) 100%),
     repeating-linear-gradient(
       90deg,
       rgba(255, 240, 210, 0.015) 0px,
@@ -3412,23 +3409,23 @@ html.cursor-hidden * {
     {
       id: 0,
       title: "Whole board: hook and introduction",
-      targetTime: "0:00–0:50",
-      targetEndSec: 50,
+      targetTime: "0:00–0:45",
+      targetEndSec: 45,
       frame: WHOLE_FRAME,
       hasQuestion: false
     },
     {
       id: 1,
       title: "Evidence A: the $25 million video call",
-      targetTime: "0:50–1:45",
-      targetEndSec: 105,
+      targetTime: "0:45–1:40",
+      targetEndSec: 100,
       frame: { x: 220, y: 1620, w: 1600, h: 900 },
       hasQuestion: false
     },
     {
       id: 2,
       title: "Suspect 1: Gemini (“The Cleaner”)",
-      targetTime: "1:45–2:45",
+      targetTime: "1:40–2:45",
       targetEndSec: 165,
       frame: { x: 260, y: 520, w: 1600, h: 900 },
       hasQuestion: true
@@ -3452,32 +3449,32 @@ html.cursor-hidden * {
     {
       id: 5,
       title: "Evidence B: the quiet brain",
-      targetTime: "4:50–5:45",
-      targetEndSec: 345,
+      targetTime: "4:50–5:20",
+      targetEndSec: 320,
       frame: { x: 4580, y: 1620, w: 1600, h: 900 },
       hasQuestion: false
     },
     {
       id: 6,
       title: "The fourth photo",
-      targetTime: "5:45–6:35",
-      targetEndSec: 395,
+      targetTime: "5:20–6:00",
+      targetEndSec: 360,
       frame: { x: 2400, y: 1460, w: 1600, h: 900 },
       hasQuestion: false
     },
     {
       id: 7,
       title: "Three rules",
-      targetTime: "6:35–7:10",
-      targetEndSec: 430,
+      targetTime: "6:00–6:30",
+      targetEndSec: 390,
       frame: { x: 2400, y: 2600, w: 1600, h: 900 },
       hasQuestion: false
     },
     {
       id: 8,
       title: "Conclusion",
-      targetTime: "7:10–7:50",
-      targetEndSec: 470,
+      targetTime: "6:30–7:25",
+      targetEndSec: 445,
       frame: WHOLE_FRAME,
       hasQuestion: false
     },
